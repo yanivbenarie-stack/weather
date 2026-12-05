@@ -505,7 +505,7 @@ function drawSoon(){
   // hourly chance of rain: light full-hour bars
   T.forEach((t,k) => { if (!t.endsWith(':00')) return; const i = H.time.indexOf(t); if (i < 0) return;
     const h = prob(i)/100*ph, x = X(k) - cw/2; // hour spans this slot and the next three
-    if (h > 0) g += `<rect x="${x+1}" y="${bot-h}" width="${4*cw-2}" height="${h}" rx="3" fill="#8ab4f8" fill-opacity=".18"/>`; });
+    if (h > 0) g += `<rect x="${x+1}" y="${bot-h}" width="${Math.max(0, Math.min(4*cw, W-6-x)-2)}" height="${h}" rx="3" fill="#8ab4f8" fill-opacity=".18"/>`; });
   // 15-minute rain amount: solid bars
   g += P.map((v,k) => { const h = v/scale*ph; return v>0 ? `<rect x="${X(k)-cw/2+1}" y="${bot-h}" width="${Math.max(2,cw-2)}" height="${Math.max(2,h)}" rx="1.5" fill="#8ab4f8"/>` : ''; }).join('');
   T.forEach((t,k) => { if (!/T(\d\d):00/.test(t) || (+t.slice(11,13)) % 2) return; const i = H.time.indexOf(t);
@@ -525,7 +525,7 @@ function draw(){
   const s = $('wxChart'); if (!FC) return;
   const W = s.clientWidth, Hh = s.clientHeight, H = FC.hourly, ix = hoursFor(selDay);
   if (!W || ix.length < 2) return;
-  const top = 26, bot = Hh-26, n = ix.length, X = k => 6 + k*(W-12)/(n-1), A = k => k===0 ? 'start' : 'middle';
+  const top = 26, bot = Hh-26, n = ix.length, X = k => 22 + k*(W-44)/(n-1), A = k => 'middle';
   const step = W < 420 ? 4 : 3, lab = [];
   for (let k=0; k<n; k+=step) lab.push(k);
   let g = '';
