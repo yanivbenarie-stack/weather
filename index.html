@@ -33,6 +33,9 @@ header{height:var(--hdr);display:flex;align-items:center;gap:8px;padding:8px 12p
 .leaflet-container{font-family:inherit}
 .player{position:absolute;inset-inline:8px;bottom:8px;z-index:500;display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:999px;background:#0b1433dd;border:1px solid var(--line)}
 .player button{width:40px;height:40px;border-radius:50%;border:0;background:var(--acc);color:#0b1433;font-weight:700;flex:none}
+.player .ai{background:#0b1433;color:var(--acc);border:2px solid var(--acc);font-size:13px}
+.player .ai[aria-pressed=true]{background:var(--acc);color:#0b1433}
+.player time.pred{color:var(--acc)}
 .player input{flex:1;accent-color:var(--acc);height:36px}
 .player time{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
 .legend{position:absolute;top:8px;inset-inline-start:8px;z-index:500;display:flex;align-items:center;gap:6px;font-size:12px;padding:3px 8px;border-radius:8px;background:#0b1433cc}
@@ -65,6 +68,7 @@ header{height:var(--hdr);display:flex;align-items:center;gap:8px;padding:8px 12p
   <div class="rstat" id="radarStatus">טוען מכ"ם…</div>
   <div class="player">
     <button id="play" aria-label="נגן אנימציה">▶</button>
+    <button id="ai" class="ai" aria-pressed="false" aria-label="חיזוי לשעה הקרובה">AI</button>
     <input type="range" id="slider" min="0" max="0" value="0" aria-label="בחירת זמן מכ״ם" dir="ltr">
     <time id="frameT">--:--</time>
   </div>
@@ -227,21 +231,54 @@ async function loadRadar(){
   for (let k=FRAMES-1; k>=0; k--) list.push(new Date(latest.d - k*300000));
   const ok = await Promise.all(list.map(d => load(IMS+stamp(d)+'_0.png')));
   frames = list.filter((_,i)=>ok[i]).map(d => ({d, url:IMS+stamp(d)+'_0.png'}));
-  $('slider').max = frames.length-1;
+  if ($('ai').getAttribute('aria-pressed') === 'true') buildPred();
   if (!timer) show(frames.length-1);
-  $('radarStatus').textContent = '';
 }
 function show(i){
-  if (!frames.length) return;
-  idx = i; overlay.setUrl(frames[i].url);
-  $('slider').value = i; $('frameT').textContent = hhmm(frames[i].d);
+  const F = allFrames(); if (!F.length) return;
+  idx = i; const f = F[i];
+  overlay.setUrl(f.url);
+  overlay.setBounds(L.latLngBounds(f.pred ? BOUNDS.map(([a,b]) => [a+f.dlat, b+f.dlon]) : BOUNDS));
+  overlay.setOpacity(f.pred ? .55 : .75);
+  $('slider').max = F.length-1; $('slider').value = i;
+  $('frameT').textContent = f.pred ? '+'+f.min+' ד׳' : hhmm(f.d);
+  $('frameT').classList.toggle('pred', !!f.pred);
+  $('radarStatus').textContent = f.pred ? 'חיזוי: התמונה האחרונה מוזזת לפי רוח בגובה 3 ק"מ (' + Math.round(steer.v) + ' קמ"ש)' : '';
 }
+// ---------- nowcast: move the latest frame with the 700 hPa steering wind ----------
+let pred = [], steer = null;
+const allFrames = () => frames.concat(pred);
+async function getSteer(){
+  const c = map.getCenter();
+  const j = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(2)}&longitude=${c.lng.toFixed(2)}&hourly=wind_speed_700hPa,wind_direction_700hPa&forecast_hours=2&timezone=Asia%2FJerusalem`).then(r=>r.json());
+  return {v:j.hourly.wind_speed_700hPa[0], dir:j.hourly.wind_direction_700hPa[0], lat:c.lat};
+}
+function buildPred(){
+  pred = [];
+  if (!steer || !frames.length) return;
+  const last = frames[frames.length-1], to = (steer.dir+180)*Math.PI/180;
+  const ve = steer.v*Math.sin(to), vn = steer.v*Math.cos(to); // km/h east, north
+  for (let m=10; m<=60; m+=10){
+    const age = (Date.now() - last.d)/60000, h = (age + m)/60; // shift from the image's own time
+    pred.push({pred:true, min:m, url:last.url, dlat: vn*h/111.32, dlon: ve*h/(111.32*Math.cos(steer.lat*Math.PI/180))});
+  }
+}
+$('ai').addEventListener('click', async () => {
+  const on = $('ai').getAttribute('aria-pressed') !== 'true';
+  if (timer) toggle();
+  if (!on){ pred = []; $('ai').setAttribute('aria-pressed','false'); show(frames.length-1); return; }
+  $('ai').setAttribute('aria-pressed','true');
+  try { steer = await getSteer(); } catch(e){ $('radarStatus').textContent = 'לא הצלחתי לקבל נתוני רוח'; $('ai').setAttribute('aria-pressed','false'); return; }
+  buildPred();
+  if (!pred.length){ $('radarStatus').textContent = 'אין תמונת מכ"ם לחיזוי'; return; }
+  show(frames.length); toggle();
+});
 function toggle(){
   if (timer){ clearInterval(timer); timer = null; $('play').textContent = '▶'; $('play').setAttribute('aria-label','נגן אנימציה'); return; }
-  if (!frames.length) return;
+  if (!allFrames().length) return;
   $('play').textContent = '❚❚'; $('play').setAttribute('aria-label','עצור אנימציה');
-  if (idx === frames.length-1) show(0);
-  timer = setInterval(() => { if (idx >= frames.length-1){ toggle(); return; } show(idx+1); }, 600);
+  if (idx >= allFrames().length-1) show(0);
+  timer = setInterval(() => { if (idx >= allFrames().length-1){ toggle(); return; } show(idx+1); }, 600);
 }
 $('play').addEventListener('click', toggle);
 $('slider').addEventListener('input', e => { if (timer) toggle(); show(+e.target.value); });
