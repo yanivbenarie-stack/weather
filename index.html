@@ -81,7 +81,7 @@ header{height:var(--hdr);display:flex;align-items:center;gap:8px;padding:8px 12p
   <div class="player">
     <button id="play" aria-label="נגן אנימציה">▶</button>
     <button id="ai" class="ai" aria-pressed="false" aria-label="חיזוי לשעה הקרובה">AI</button>
-    <input type="range" id="slider" min="0" max="0" value="0" aria-label="בחירת זמן מכ״ם" dir="rtl">
+    <input type="range" id="slider" min="0" max="0" value="0" aria-label="בחירת זמן מכ״ם" dir="ltr">
     <time id="frameT">--:--</time>
   </div>
 </div>
@@ -121,7 +121,7 @@ header{height:var(--hdr);display:flex;align-items:center;gap:8px;padding:8px 12p
 .wx-tabs button[aria-selected=true]{color:#e8eaed;border-bottom-color:#fbbc04}
 .wx-fig{position:relative;height:150px}
 .wx-fig svg{position:absolute;inset:0;width:100%;height:100%;direction:ltr}
-.wx-days{display:grid;grid-template-columns:repeat(8,minmax(64px,1fr));gap:4px;overflow-x:auto;margin-top:8px;padding-bottom:4px;scroll-snap-type:x proximity}
+.wx-days{direction:ltr;display:grid;grid-template-columns:repeat(8,minmax(64px,1fr));gap:4px;overflow-x:auto;margin-top:8px;padding-bottom:4px;scroll-snap-type:x proximity}
 .wx-days button{background:none;border:0;border-radius:10px;padding:8px 2px;display:grid;justify-items:center;gap:2px;color:#e8eaed;scroll-snap-align:start;min-height:44px}
 .wx-days button[aria-pressed=true]{background:#263a85}
 .wx-days .d{font-size:15px}
@@ -498,13 +498,13 @@ function drawSoon(){
   $('soonSum').innerHTML = txt;
 
   const s = $('soonChart'), W = s.clientWidth, Hh = s.clientHeight; if (!W) return;
-  const top = 20, bot = Hh - 22, n = T.length, cw = (W-12)/n, X = k => W-6 - (k+.5)*cw;
+  const top = 20, bot = Hh - 22, n = T.length, cw = (W-12)/n, X = k => 6 + (k+.5)*cw;
   const AN = x => x > W-24 ? 'end' : x < 24 ? 'start' : 'middle';
   const scale = Math.max(0.5, ...P), ph = bot - top;
   let g = `<line x1="6" x2="${W-6}" y1="${bot}" y2="${bot}" stroke="#26326a"/>`;
   // hourly chance of rain: light full-hour bars
   T.forEach((t,k) => { if (!t.endsWith(':00')) return; const i = H.time.indexOf(t); if (i < 0) return;
-    const h = prob(i)/100*ph, x = X(k) + cw/2 - 4*cw; // hour spans this slot and the next three
+    const h = prob(i)/100*ph, x = X(k) - cw/2; // hour spans this slot and the next three
     if (h > 0) g += `<rect x="${x+1}" y="${bot-h}" width="${4*cw-2}" height="${h}" rx="3" fill="#8ab4f8" fill-opacity=".18"/>`; });
   // 15-minute rain amount: solid bars
   g += P.map((v,k) => { const h = v/scale*ph; return v>0 ? `<rect x="${X(k)-cw/2+1}" y="${bot-h}" width="${Math.max(2,cw-2)}" height="${Math.max(2,h)}" rx="1.5" fill="#8ab4f8"/>` : ''; }).join('');
@@ -525,7 +525,7 @@ function draw(){
   const s = $('wxChart'); if (!FC) return;
   const W = s.clientWidth, Hh = s.clientHeight, H = FC.hourly, ix = hoursFor(selDay);
   if (!W || ix.length < 2) return;
-  const top = 26, bot = Hh-26, n = ix.length, X = k => W-6 - k*(W-12)/(n-1), A = k => k===0 ? 'end' : 'middle';
+  const top = 26, bot = Hh-26, n = ix.length, X = k => 6 + k*(W-12)/(n-1), A = k => k===0 ? 'start' : 'middle';
   const step = W < 420 ? 4 : 3, lab = [];
   for (let k=0; k<n; k+=step) lab.push(k);
   let g = '';
