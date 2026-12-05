@@ -33,6 +33,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .ctl input{flex:1;accent-color:var(--acc);height:44px}
 .ctl time{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500;min-width:4.5em;text-align:center}
 .status{padding:0 16px;font-size:13px;color:var(--mute);min-height:20px}
+.pin{background:#0b1433ee;color:#fff;border:1px solid #f7e463;border-radius:8px;padding:2px 7px;font:500 13px Rubik,system-ui,sans-serif;box-shadow:none}.pin::before{display:none}
 .legend{display:flex;align-items:center;gap:6px;padding:4px 16px 0;font-size:13px;color:var(--mute)}
 .legend i{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,#a0e6ff,#3ba3ff,#1a5cff,#00c800,#ffff00,#ff9600,#ff0000,#c800c8)}
 </style>
@@ -129,6 +130,13 @@ map.createPane('labels'); map.getPane('labels').style.zIndex = 450; map.getPane(
 const overlay = L.imageOverlay('data:image/gif;base64,R0lGODlhAQABAAAAACw=', BOUNDS, {opacity:.75}).addTo(map);
 L.tileLayer(ESRI+'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{pane:'labels',maxNativeZoom:16}).addTo(map);
 let me = null;
+// Fixed places, always shown regardless of GPS
+const PLACES = [
+  {name:'האלה, גבעת עדה', lat:32.5166067, lon:35.0084610},
+  {name:'שקד, מודיעין', lat:31.8920798, lon:35.0116408},
+];
+PLACES.forEach(p => L.circleMarker([p.lat,p.lon],{radius:6,color:'#0b1433',weight:2,fillColor:'#ffffff',fillOpacity:1,pane:'labels'})
+  .bindTooltip(p.name,{permanent:true,direction:'left',offset:[-8,0],className:'pin'}).addTo(map));
 
 // ---------- radar frames (probe timestamps, IMS list is not CORS-readable) ----------
 const pad = n => String(n).padStart(2,'0');
