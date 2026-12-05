@@ -81,7 +81,7 @@ header{height:var(--hdr);display:flex;align-items:center;gap:8px;padding:8px 12p
   <div class="player">
     <button id="play" aria-label="נגן אנימציה">▶</button>
     <button id="ai" class="ai" aria-pressed="false" aria-label="חיזוי לשעה הקרובה">AI</button>
-    <input type="range" id="slider" min="0" max="0" value="0" aria-label="בחירת זמן מכ״ם" dir="ltr">
+    <input type="range" id="slider" min="0" max="0" value="0" aria-label="בחירת זמן מכ״ם" dir="rtl">
     <time id="frameT">--:--</time>
   </div>
 </div>
@@ -106,7 +106,7 @@ header{height:var(--hdr);display:flex;align-items:center;gap:8px;padding:8px 12p
 
 <style>
 /* ---- full forecast card (Google Weather style) ---- */
-.wx{margin:12px 12px 8px;background:#202124;border:1px solid #2f3136;border-radius:16px;padding:16px 14px 12px;color:#e8eaed}
+.wx{margin:12px 12px 8px;background:#1a2a66;border:1px solid #2f4290;border-radius:16px;padding:16px 14px 12px;color:#e8eaed}
 .wx-top{display:flex;justify-content:space-between;gap:12px;flex-wrap:wrap}
 .wx-now{display:flex;align-items:flex-start;gap:10px}
 .wx-now svg{width:64px;height:64px;flex:none}
@@ -116,14 +116,14 @@ header{height:var(--hdr);display:flex;align-items:center;gap:8px;padding:8px 12p
 .wx-side{text-align:end}
 .wx-side .n{font-size:20px}
 .wx-side .s{font-size:15px;color:#bdc1c6}
-.wx-tabs{display:flex;gap:4px;margin:14px 0 6px;border-bottom:1px solid #3c4043}
+.wx-tabs{display:flex;gap:4px;margin:14px 0 6px;border-bottom:1px solid #34479a}
 .wx-tabs button{background:none;border:0;padding:8px 10px 10px;font-size:15px;color:#bdc1c6;border-bottom:3px solid transparent;margin-bottom:-1px;min-height:44px}
 .wx-tabs button[aria-selected=true]{color:#e8eaed;border-bottom-color:#fbbc04}
 .wx-fig{position:relative;height:150px}
 .wx-fig svg{position:absolute;inset:0;width:100%;height:100%;direction:ltr}
 .wx-days{display:grid;grid-template-columns:repeat(8,minmax(64px,1fr));gap:4px;overflow-x:auto;margin-top:8px;padding-bottom:4px;scroll-snap-type:x proximity}
 .wx-days button{background:none;border:0;border-radius:10px;padding:8px 2px;display:grid;justify-items:center;gap:2px;color:#e8eaed;scroll-snap-align:start;min-height:44px}
-.wx-days button[aria-pressed=true]{background:#303134}
+.wx-days button[aria-pressed=true]{background:#263a85}
 .wx-days .d{font-size:15px}
 .wx-days svg{width:40px;height:40px}
 .wx-days .mm{font-size:14px;white-space:nowrap}
