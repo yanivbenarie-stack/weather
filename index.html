@@ -49,7 +49,7 @@ header{height:var(--hdr);display:flex;align-items:center;gap:8px;padding:8px 12p
 .player.is-pred #play{background:var(--ai)}
 .rstat.ai-note{color:var(--ai);border:1px dashed var(--ai)}
 .player input{flex:1;accent-color:var(--acc);height:36px}
-.player time{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
+.player time{flex:none;font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap;padding-inline-end:4px}
 .legend{position:absolute;top:8px;inset-inline-start:8px;z-index:500;display:flex;align-items:center;gap:6px;font-size:12px;padding:3px 8px;border-radius:8px;background:#0b1433cc}
 .legend i{width:90px;height:7px;border-radius:4px;background:linear-gradient(-90deg,#a0e6ff,#3ba3ff,#1a5cff,#00c800,#ffff00,#ff9600,#ff0000,#c800c8)}
 .rstat{position:absolute;top:8px;inset-inline-end:8px;z-index:500;font-size:12px;padding:3px 8px;border-radius:8px;background:#0b1433cc;max-width:55%}
@@ -254,7 +254,7 @@ function show(i){
   overlay.setBounds(L.latLngBounds(f.pred ? BOUNDS.map(([a,b]) => [a+f.dlat, b+f.dlon]) : BOUNDS));
   overlay.setOpacity(f.pred ? .55 : .75);
   $('slider').max = F.length-1; $('slider').value = i;
-  $('frameT').textContent = f.pred ? 'AI +'+f.min+' ד׳' : hhmm(f.d);
+  $('frameT').textContent = f.pred ? '‏+'+f.min+' דק׳' : hhmm(f.d);
   document.querySelector('.player').classList.toggle('is-pred', !!f.pred);
   $('radarStatus').classList.toggle('ai-note', !!f.pred);
   $('radarStatus').textContent = f.pred ? 'הערכת AI: התמונה האחרונה מוזזת לפי רוח בגובה 3 ק"מ (' + Math.round(steer.v) + ' קמ"ש)' : '';
