@@ -73,7 +73,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .wx-tabs button{background:none;border:0;padding:8px 10px 10px;font-size:15px;color:#bdc1c6;border-bottom:3px solid transparent;margin-bottom:-1px;min-height:44px}
 .wx-tabs button[aria-selected=true]{color:#e8eaed;border-bottom-color:#fbbc04}
 .wx-tabs button:focus-visible{outline:2px solid #fbbc04;outline-offset:-2px}
-.wx-fig{position:relative;height:150px;direction:ltr}
+.wx-fig{position:relative;height:150px}
 .wx-fig svg{position:absolute;inset:0;width:100%;height:100%}
 .wx-days{display:grid;grid-template-columns:repeat(8,minmax(64px,1fr));gap:4px;overflow-x:auto;margin-top:8px;padding-bottom:4px;scroll-snap-type:x proximity}
 .wx-days button{background:none;border:0;border-radius:10px;padding:8px 2px;display:grid;justify-items:center;gap:2px;color:#e8eaed;scroll-snap-align:start;min-height:44px}
@@ -266,7 +266,7 @@ function draw(){
   const s = $('wxChart'); if (!FC) return;
   const W = s.clientWidth, Hh = s.clientHeight, H = FC.hourly, idx = hoursFor(selDay);
   if (!W || !idx.length) return;
-  const top = 26, bot = Hh-26, n = idx.length, X = k => 6 + k*(W-12)/(n-1);
+  const top = 26, bot = Hh-26, n = idx.length, X = k => W-6 - k*(W-12)/(n-1), A = k => k===0 ? 'end' : 'middle';
   const step = W < 420 ? 4 : 3, lab = [];
   for (let k=0; k<n; k+=step) lab.push(k);
   let g = '';
@@ -275,17 +275,17 @@ function draw(){
     const Y = t => bot - (t-lo)/(hi-lo)*(bot-top-10);
     const line = v.map((t,k)=>`${k?'L':'M'}${X(k).toFixed(1)} ${Y(t).toFixed(1)}`).join('');
     g += `<path d="${line}L${X(n-1)} ${bot}L${X(0)} ${bot}Z" fill="rgba(251,188,4,.22)"/><path d="${line}" fill="none" stroke="#fbbc04" stroke-width="2"/>`;
-    g += lab.map(k => `<text x="${X(k)}" y="${Y(v[k])-8}" text-anchor="middle" font-size="13" fill="${k?'#bdc1c6':'#e8eaed'}" font-weight="${k?400:700}">${Math.round(v[k])}</text>`).join('');
+    g += lab.map(k => `<text x="${X(k)}" y="${Y(v[k])-8}" text-anchor="${A(k)}" font-size="13" fill="${k?'#bdc1c6':'#e8eaed'}" font-weight="${k?400:700}">${Math.round(v[k])}</text>`).join('');
   } else if (mode==='p'){
     const v = idx.map(i => H.precipitation_probability[i] ?? 0), bw = Math.max(3,(W-12)/n-3);
     g += v.map((p,k)=>{ const h = p/100*(bot-top-14); return `<rect x="${X(k)-bw/2}" y="${bot-h}" width="${bw}" height="${h}" rx="2" fill="#8ab4f8"/>`; }).join('');
-    g += lab.map(k => `<text x="${X(k)}" y="${bot - v[k]/100*(bot-top-14) - 6}" text-anchor="middle" font-size="13" fill="#bdc1c6">${v[k]}%</text>`).join('');
+    g += lab.map(k => `<text x="${X(k)}" y="${bot - v[k]/100*(bot-top-14) - 6}" text-anchor="${A(k)}" font-size="13" fill="#bdc1c6">${v[k]}%</text>`).join('');
   } else {
     const v = idx.map(i => H.wind_speed_10m[i]), dir = idx.map(i => H.wind_direction_10m[i]);
     g += lab.map(k => `<g transform="translate(${X(k)} ${(top+bot)/2-6}) rotate(${dir[k]+180})"><path d="M0 -10L6 6L0 2L-6 6Z" fill="#bdc1c6"/></g>
-      <text x="${X(k)}" y="${(top+bot)/2+28}" text-anchor="middle" font-size="13" fill="#bdc1c6">${Math.round(v[k])} קמ"ש</text>`).join('');
+      <text x="${X(k)}" y="${(top+bot)/2+28}" text-anchor="${A(k)}" font-size="13" fill="#bdc1c6">${Math.round(v[k])} קמ"ש</text>`).join('');
   }
-  g += lab.map(k => `<text x="${X(k)}" y="${Hh-6}" text-anchor="middle" font-size="13" fill="#9aa0a6">${H.time[idx[k]].slice(11,16)}</text>`).join('');
+  g += lab.map(k => `<text x="${X(k)}" y="${Hh-6}" text-anchor="${A(k)}" font-size="13" fill="#9aa0a6">${H.time[idx[k]].slice(11,16)}</text>`).join('');
   s.innerHTML = g;
 }
 const wxRO = new ResizeObserver(draw); wxRO.observe($('wxChart'));
