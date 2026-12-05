@@ -19,7 +19,7 @@
 <link rel="preconnect" href="https://fonts.gstatic.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700&display=swap">
 <style>
-:root{--bg:#0b1433;--card:#141f47;--line:#26326a;--ink:#eef1ff;--mute:#9aa6d6;--acc:#f7e463;--rain:#8ab4f8;--hdr:60px}
+:root{--bg:#0b1433;--card:#141f47;--line:#26326a;--ink:#eef1ff;--mute:#9aa6d6;--acc:#f7e463;--rain:#8ab4f8;--hdr:60px;--ai:#c58af9}
 *{box-sizing:border-box;min-width:0}
 html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif}
 body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
@@ -41,9 +41,13 @@ header{height:var(--hdr);display:flex;align-items:center;gap:8px;padding:8px 12p
 .leaflet-container{font-family:inherit}
 .player{position:absolute;inset-inline:8px;bottom:8px;z-index:500;display:flex;align-items:center;gap:8px;padding:4px 10px 4px 4px;border-radius:999px;background:#0b1433dd;border:1px solid var(--line)}
 .player button{width:40px;height:40px;border-radius:50%;border:0;background:var(--acc);color:#0b1433;font-weight:700;flex:none}
-.player .ai{background:#0b1433;color:var(--acc);border:2px solid var(--acc);font-size:13px}
-.player .ai[aria-pressed=true]{background:var(--acc);color:#0b1433}
-.player time.pred{color:var(--acc)}
+.player .ai{background:#0b1433;color:var(--ai);border:2px solid var(--ai);font-size:13px}
+.player .ai[aria-pressed=true]{background:var(--ai);color:#1a0b33}
+.player.is-pred{border-color:var(--ai);background:#1f0f3add;border-style:dashed;border-width:2px}
+.player.is-pred input{accent-color:var(--ai)}
+.player.is-pred time{color:var(--ai)}
+.player.is-pred #play{background:var(--ai)}
+.rstat.ai-note{color:var(--ai);border:1px dashed var(--ai)}
 .player input{flex:1;accent-color:var(--acc);height:36px}
 .player time{font-variant-numeric:tabular-nums;font-weight:500;white-space:nowrap}
 .legend{position:absolute;top:8px;inset-inline-start:8px;z-index:500;display:flex;align-items:center;gap:6px;font-size:12px;padding:3px 8px;border-radius:8px;background:#0b1433cc}
@@ -250,9 +254,10 @@ function show(i){
   overlay.setBounds(L.latLngBounds(f.pred ? BOUNDS.map(([a,b]) => [a+f.dlat, b+f.dlon]) : BOUNDS));
   overlay.setOpacity(f.pred ? .55 : .75);
   $('slider').max = F.length-1; $('slider').value = i;
-  $('frameT').textContent = f.pred ? '+'+f.min+' ד׳' : hhmm(f.d);
-  $('frameT').classList.toggle('pred', !!f.pred);
-  $('radarStatus').textContent = f.pred ? 'חיזוי: התמונה האחרונה מוזזת לפי רוח בגובה 3 ק"מ (' + Math.round(steer.v) + ' קמ"ש)' : '';
+  $('frameT').textContent = f.pred ? 'AI +'+f.min+' ד׳' : hhmm(f.d);
+  document.querySelector('.player').classList.toggle('is-pred', !!f.pred);
+  $('radarStatus').classList.toggle('ai-note', !!f.pred);
+  $('radarStatus').textContent = f.pred ? 'הערכת AI: התמונה האחרונה מוזזת לפי רוח בגובה 3 ק"מ (' + Math.round(steer.v) + ' קמ"ש)' : '';
 }
 // ---------- nowcast: move the latest frame with the 700 hPa steering wind ----------
 let pred = [], steer = null;
