@@ -80,7 +80,7 @@ footer a{color:var(--mute)}
   <div class="strip" id="strip"><div class="h"><div class="t">טוען…</div></div></div>
 </section>
 <footer>
-  מכ"ם: <a href="https://ims.gov.il/he/RadarSatellite">השירות המטאורולוגי</a> · תחזית: <a href="https://open-meteo.com/">Open-Meteo</a> · מפה: © OpenStreetMap, CARTO
+  מכ"ם: <a href="https://ims.gov.il/he/RadarSatellite">השירות המטאורולוגי</a> · תחזית: <a href="https://open-meteo.com/">Open-Meteo</a> · מפה: Esri, HERE, Garmin, © OpenStreetMap
   <div id="upd"></div>
 </footer>
 
@@ -99,8 +99,11 @@ const desc = c => WMO[c] ?? '';
 
 // ---------- map ----------
 const map = L.map('map',{zoomControl:false,attributionControl:false,minZoom:6,maxZoom:11}).setView([31.6,35.0],7);
-L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd'}).addTo(map);
+const ESRI = 'https://server.arcgisonline.com/ArcGIS/rest/services/Canvas/';
+L.tileLayer(ESRI+'World_Dark_Gray_Base/MapServer/tile/{z}/{y}/{x}',{maxNativeZoom:16}).addTo(map);
+map.createPane('labels'); map.getPane('labels').style.zIndex = 450; map.getPane('labels').style.pointerEvents = 'none';
 const overlay = L.imageOverlay('data:image/gif;base64,R0lGODlhAQABAAAAACw=', BOUNDS, {opacity:.75}).addTo(map);
+L.tileLayer(ESRI+'World_Dark_Gray_Reference/MapServer/tile/{z}/{y}/{x}',{pane:'labels',maxNativeZoom:16}).addTo(map);
 let me = null;
 
 // ---------- radar frames (probe timestamps, IMS list is not CORS-readable) ----------
