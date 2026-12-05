@@ -1,0 +1,223 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="theme-color" content="#0b1433">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<title>מכ"ם ותחזית</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.css">
+<link rel="preconnect" href="https://fonts.gstatic.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;700;800&display=swap">
+<style>
+:root{--bg:#0b1433;--card:#141f47;--line:#26326a;--ink:#eef1ff;--mute:#9aa6d6;--acc:#f7e463;--rain:#4fc1c6}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Rubik,system-ui,sans-serif}
+body{padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+button{font:inherit;color:inherit;cursor:pointer}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:14px 16px 8px}
+.place{font-size:15px;color:var(--mute)}
+.now{display:flex;align-items:baseline;gap:10px}
+.now b{font-size:44px;font-weight:800;line-height:1}
+.now span{font-size:16px}
+.icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center}
+.icon-btn:focus-visible,.ctl button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+
+#map{height:min(58vh,520px);margin:0 12px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0e1838}
+.leaflet-container{background:#0e1838;font-family:inherit}
+.ctl{display:flex;align-items:center;gap:10px;padding:10px 16px}
+.ctl button{width:44px;height:44px;border-radius:50%;border:0;background:var(--acc);color:#0b1433;font-size:18px;font-weight:800;flex:none}
+.ctl input{flex:1;accent-color:var(--acc);height:44px}
+.ctl time{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:500;min-width:4.5em;text-align:center}
+.status{padding:0 16px;font-size:13px;color:var(--mute);min-height:20px}
+.legend{display:flex;align-items:center;gap:6px;padding:4px 16px 0;font-size:13px;color:var(--mute)}
+.legend i{flex:1;height:8px;border-radius:4px;background:linear-gradient(90deg,#a0e6ff,#3ba3ff,#1a5cff,#00c800,#ffff00,#ff9600,#ff0000,#c800c8)}
+</style>
+</head>
+<body>
+
+<header>
+  <div>
+    <div class="place" id="place">מאתר מיקום…</div>
+    <div class="now"><b id="nowT">--°</b><span id="nowD"></span></div>
+  </div>
+  <button class="icon-btn" id="locBtn" aria-label="רענון מיקום ונתונים">
+    <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3"/><circle cx="12" cy="12" r="8"/></svg>
+  </button>
+</header>
+
+<div id="map" role="img" aria-label="מפת מכ״ם גשם של השירות המטאורולוגי"></div>
+<div class="ctl">
+  <button id="play" aria-label="נגן אנימציה">▶</button>
+  <input type="range" id="slider" min="0" max="0" value="0" aria-label="בחירת זמן מכ״ם" dir="ltr">
+  <time id="frameT">--:--</time>
+</div>
+<div class="legend"><span>חלש</span><i></i><span>חזק</span></div>
+<div class="status" id="radarStatus">טוען מכ"ם…</div>
+
+<style>
+.hours{padding:18px 0 8px}
+.hours h2{font-size:18px;margin:0 16px 10px;font-weight:700}
+.strip{display:flex;gap:8px;overflow-x:auto;padding:0 16px 12px;scroll-snap-type:x proximity}
+.h{flex:none;width:74px;scroll-snap-align:start;background:var(--card);border:1px solid var(--line);border-radius:14px;padding:10px 6px;text-align:center;display:grid;gap:4px}
+.h.now-h{border-color:var(--acc)}
+.h .t{font-size:13px;color:var(--mute);font-variant-numeric:tabular-nums}
+.h .ic{font-size:13px;line-height:1.2;min-height:2.4em;display:grid;place-items:center}
+.h .tmp{font-size:20px;font-weight:700}
+.h .p{font-size:13px;color:var(--rain);font-weight:500;white-space:nowrap}
+.h .bar{height:36px;display:flex;align-items:flex-end;justify-content:center}
+.h .bar i{width:14px;border-radius:3px 3px 0 0;background:var(--rain);background-image:repeating-linear-gradient(45deg,transparent 0 3px,rgba(255,255,255,.25) 3px 5px)}
+.h .mm{font-size:13px;color:var(--mute);white-space:nowrap}
+.h .w{font-size:13px;color:var(--mute);white-space:nowrap}
+footer{padding:10px 16px 24px;font-size:13px;color:var(--mute)}
+footer a{color:var(--mute)}
+</style>
+<section class="hours">
+  <h2>תחזית שעתית ל-24 שעות</h2>
+  <div class="strip" id="strip"><div class="h"><div class="t">טוען…</div></div></div>
+</section>
+<footer>
+  מכ"ם: <a href="https://ims.gov.il/he/RadarSatellite">השירות המטאורולוגי</a> · תחזית: <a href="https://open-meteo.com/">Open-Meteo</a> · מפה: © OpenStreetMap, CARTO
+  <div id="upd"></div>
+</footer>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.min.js"></script>
+<script>
+{
+const IMS = 'https://ims.gov.il/sites/default/files/ims_data/map_images/IMSRadar4GIS/IMSRadar4GIS_';
+// Bounds taken from IMS's own map code: [[north,east],[south,west]], EPSG:3857
+const BOUNDS = [[34.5318966003582659,37.864813247553009],[29.4468656950938161,31.7662931774178858]];
+const DEFAULT = {lat:32.08, lon:34.78, name:'תל אביב (ברירת מחדל)'};
+const FRAMES = 12; // one hour of 5-minute frames
+const $ = id => document.getElementById(id);
+
+const WMO = {0:'בהיר',1:'בהיר ברובו',2:'מעונן חלקית',3:'מעונן',45:'ערפל',48:'ערפל',51:'טפטוף',53:'טפטוף',55:'טפטוף חזק',61:'גשם קל',63:'גשם',65:'גשם חזק',66:'גשם קופא',67:'גשם קופא',71:'שלג קל',73:'שלג',75:'שלג כבד',77:'שלג',80:'ממטרים',81:'ממטרים',82:'ממטרים עזים',85:'ממטרי שלג',86:'ממטרי שלג',95:'סופת רעמים',96:'רעמים וברד',99:'רעמים וברד'};
+const desc = c => WMO[c] ?? '';
+
+// ---------- map ----------
+const map = L.map('map',{zoomControl:false,attributionControl:false,minZoom:6,maxZoom:11}).setView([31.6,35.0],7);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{subdomains:'abcd'}).addTo(map);
+const overlay = L.imageOverlay('data:image/gif;base64,R0lGODlhAQABAAAAACw=', BOUNDS, {opacity:.75}).addTo(map);
+let me = null;
+
+// ---------- radar frames (probe timestamps, IMS list is not CORS-readable) ----------
+const pad = n => String(n).padStart(2,'0');
+function ilParts(d){ // wall-clock time in Israel
+  const p = new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Jerusalem',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hour12:false}).formatToParts(d);
+  const g = t => p.find(x=>x.type===t).value;
+  return {y:g('year'),mo:g('month'),d:g('day'),h:g('hour')==='24'?'00':g('hour'),mi:g('minute')};
+}
+const stamp = d => { const p = ilParts(d); return p.y+p.mo+p.d+p.h+p.mi; };
+const hhmm = d => { const p = ilParts(d); return p.h+':'+p.mi; };
+const load = src => new Promise(res => { const i = new Image(); i.onload = () => res(true); i.onerror = () => res(false); i.src = src; });
+
+let frames = [], idx = 0, timer = null;
+async function findLatest(){
+  const t = new Date(); t.setSeconds(0,0); t.setMinutes(t.getMinutes() - t.getMinutes()%5);
+  for (let k=0; k<24; k++){ // look back up to 2 hours
+    const d = new Date(t - k*300000);
+    if (await load(IMS+stamp(d)+'_0.png')) return {d, ok:true};
+    for (const s of [1,2,3]) if (await load(IMS+stamp(d)+'_'+s+'.png')) return {d, ok:false, s};
+  }
+  return null;
+}
+async function loadRadar(){
+  $('radarStatus').textContent = 'טוען מכ"ם…';
+  const latest = await findLatest();
+  if (!latest){ $('radarStatus').textContent = 'לא נמצאו תמונות מכ"ם מהשעתיים האחרונות.'; return; }
+  if (!latest.ok){
+    const msg = {1:'אין כרגע עננים פעילים במכ"ם.',2:'המכ"ם בתחזוקה.',3:'המכ"ם בתקלה.'}[latest.s];
+    $('radarStatus').textContent = msg + ' עדכון אחרון ' + hhmm(latest.d);
+    frames = []; overlay.setUrl('data:image/gif;base64,R0lGODlhAQABAAAAACw='); $('frameT').textContent = hhmm(latest.d); return;
+  }
+  const list = [];
+  for (let k=FRAMES-1; k>=0; k--) list.push(new Date(latest.d - k*300000));
+  const ok = await Promise.all(list.map(d => load(IMS+stamp(d)+'_0.png')));
+  frames = list.filter((_,i)=>ok[i]).map(d => ({d, url:IMS+stamp(d)+'_0.png'}));
+  $('slider').max = frames.length-1;
+  show(frames.length-1);
+  $('radarStatus').textContent = 'מכ"ם השירות המטאורולוגי · ' + frames.length + ' תמונות, כל 5 דקות';
+}
+function show(i){
+  if (!frames.length) return;
+  idx = i; overlay.setUrl(frames[i].url);
+  $('slider').value = i; $('frameT').textContent = hhmm(frames[i].d);
+}
+function toggle(){
+  if (timer){ clearInterval(timer); timer = null; $('play').textContent = '▶'; $('play').setAttribute('aria-label','נגן אנימציה'); return; }
+  if (!frames.length) return;
+  $('play').textContent = '❚❚'; $('play').setAttribute('aria-label','עצור אנימציה');
+  if (idx === frames.length-1) show(0);
+  timer = setInterval(() => {
+    if (idx >= frames.length-1){ toggle(); return; }
+    show(idx+1);
+  }, 600);
+}
+$('play').addEventListener('click', toggle);
+$('slider').addEventListener('input', e => { if (timer) toggle(); show(+e.target.value); });
+
+// ---------- location ----------
+function getPos(){
+  return new Promise(res => {
+    if (!navigator.geolocation) return res(null);
+    navigator.geolocation.getCurrentPosition(p => res({lat:p.coords.latitude, lon:p.coords.longitude}), () => res(null), {enableHighAccuracy:false, timeout:10000, maximumAge:600000});
+  });
+}
+async function placeName(lat, lon){
+  try{
+    const j = await fetch(`https://api.bigdatacloud.net/data/reverse-geocode-client?latitude=${lat}&longitude=${lon}&localityLanguage=he`).then(r=>r.json());
+    return j.city || j.locality || j.principalSubdivision || '';
+  }catch(e){ return ''; }
+}
+
+// ---------- hourly forecast ----------
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+async function loadForecast(lat, lon){
+  const u = `https://api.open-meteo.com/v1/forecast?latitude=${lat}&longitude=${lon}` +
+    `&current=temperature_2m,apparent_temperature,weather_code` +
+    `&hourly=temperature_2m,precipitation_probability,precipitation,weather_code,wind_speed_10m` +
+    `&timezone=Asia%2FJerusalem&forecast_hours=24`;
+  const j = await fetch(u).then(r => { if(!r.ok) throw new Error(r.status); return r.json(); });
+  $('nowT').textContent = Math.round(j.current.temperature_2m) + '°';
+  $('nowD').textContent = desc(j.current.weather_code) + ' · מורגש ' + Math.round(j.current.apparent_temperature) + '°';
+  const H = j.hourly, maxMm = Math.max(1, ...H.precipitation);
+  $('strip').innerHTML = H.time.map((t,i) => {
+    const mm = H.precipitation[i], h = Math.round(mm/maxMm*36);
+    return `<div class="h${i===0?' now-h':''}">
+      <div class="t">${i===0?'עכשיו':esc(t.slice(11,16))}</div>
+      <div class="tmp">${Math.round(H.temperature_2m[i])}°</div>
+      <div class="ic">${esc(desc(H.weather_code[i]))}</div>
+      <div class="p" title="סיכוי לגשם">☂ ${H.precipitation_probability[i] ?? 0}%</div>
+      <div class="bar"><i style="height:${mm>0?Math.max(3,h):0}px"></i></div>
+      <div class="mm">${mm>0 ? mm.toFixed(1)+' מ"מ' : '—'}</div>
+      <div class="w">${Math.round(H.wind_speed_10m[i])} קמ"ש</div>
+    </div>`;
+  }).join('');
+}
+
+// ---------- start ----------
+async function refresh(){
+  $('place').textContent = 'מאתר מיקום…';
+  const pos = await getPos();
+  const loc = pos || DEFAULT;
+  if (me) map.removeLayer(me);
+  me = L.circleMarker([loc.lat, loc.lon],{radius:7,color:'#0b1433',weight:3,fillColor:'#f7e463',fillOpacity:1}).addTo(map);
+  if (pos) map.setView([loc.lat, loc.lon], 8);
+  const name = pos ? (await placeName(loc.lat, loc.lon)) || 'המיקום שלך' : DEFAULT.name;
+  $('place').textContent = name + (pos ? '' : ' · אין גישה למיקום');
+  try { await loadForecast(loc.lat, loc.lon); }
+  catch(e){ $('strip').innerHTML = '<div class="h"><div class="t">שגיאה בטעינת התחזית</div></div>'; }
+  $('upd').textContent = 'עודכן ב-' + hhmm(new Date());
+}
+$('locBtn').addEventListener('click', () => { refresh(); loadRadar(); });
+refresh();
+loadRadar();
+setInterval(loadRadar, 5*60000);
+document.addEventListener('visibilitychange', () => { if (!document.hidden) loadRadar(); });
+}
+</script>
+</body>
+</html>
