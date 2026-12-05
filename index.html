@@ -26,7 +26,7 @@ header{display:flex;align-items:center;justify-content:space-between;gap:12px;pa
 .icon-btn{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--card);display:grid;place-items:center}
 .icon-btn:focus-visible,.ctl button:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 
-#map{height:min(58vh,520px);margin:0 12px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0e1838}
+#map{direction:ltr;height:min(58vh,520px);margin:0 12px;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:#0e1838}
 .leaflet-container{background:#0e1838;font-family:inherit}
 .ctl{display:flex;align-items:center;gap:10px;padding:10px 16px}
 .ctl button{width:44px;height:44px;border-radius:50%;border:0;background:var(--acc);color:#0b1433;font-size:18px;font-weight:800;flex:none}
@@ -136,7 +136,7 @@ const PLACES = [
   {name:'שקד, מודיעין', lat:31.8920798, lon:35.0116408},
 ];
 PLACES.forEach(p => L.circleMarker([p.lat,p.lon],{radius:6,color:'#0b1433',weight:2,fillColor:'#ffffff',fillOpacity:1,pane:'labels'})
-  .bindTooltip(p.name,{permanent:true,direction:'left',offset:[-8,0],className:'pin'}).addTo(map));
+  .bindTooltip(p.name,{permanent:true,direction:'right',offset:[8,0],className:'pin'}).addTo(map));
 
 // ---------- radar frames (probe timestamps, IMS list is not CORS-readable) ----------
 const pad = n => String(n).padStart(2,'0');
