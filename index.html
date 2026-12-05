@@ -254,38 +254,89 @@ function show(i){
   overlay.setBounds(L.latLngBounds(f.pred ? BOUNDS.map(([a,b]) => [a+f.dlat, b+f.dlon]) : BOUNDS));
   overlay.setOpacity(f.pred ? .55 : .75);
   $('slider').max = F.length-1; $('slider').value = i;
-  $('frameT').textContent = f.pred ? '‏+'+f.min+' דק׳' : hhmm(f.d);
+  $('frameT').textContent = hhmm(f.d);
   document.querySelector('.player').classList.toggle('is-pred', !!f.pred);
   $('radarStatus').classList.toggle('ai-note', !!f.pred);
-  $('radarStatus').textContent = f.pred ? 'הערכת AI: התמונה האחרונה מוזזת לפי רוח בגובה 3 ק"מ (' + Math.round(steer.v) + ' קמ"ש)' : '';
+  $('radarStatus').textContent = f.pred ? aiNote() : '';
 }
-// ---------- nowcast: move the latest frame with the 700 hPa steering wind ----------
-let pred = [], steer = null;
+// ---------- nowcast: measure rain motion over the last 30 min (RainViewer pixels), extrapolate ----------
+let pred = [], motion = null;
 const allFrames = () => frames.concat(pred);
-async function getSteer(){
-  const c = map.getCenter();
-  const j = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(2)}&longitude=${c.lng.toFixed(2)}&hourly=wind_speed_700hPa,wind_direction_700hPa&forecast_hours=2&timezone=Asia%2FJerusalem`).then(r=>r.json());
-  return {v:j.hourly.wind_speed_700hPa[0], dir:j.hourly.wind_direction_700hPa[0], lat:c.lat};
+const Z = 7, TX = [75,76,77], TY = [51,52,53]; // 768x768 px around Israel, ~1 km per px
+function loadImg(src){ return new Promise((res,rej) => { const i = new Image(); i.crossOrigin = 'anonymous'; i.onload = () => res(i); i.onerror = rej; i.src = src; }); }
+async function mosaic(host, path){
+  const c = document.createElement('canvas'); c.width = c.height = 768;
+  const x = c.getContext('2d', {willReadFrequently:true});
+  await Promise.all(TX.flatMap((tx,i) => TY.map(async (ty,j) => {
+    try { x.drawImage(await loadImg(`${host}${path}/256/${Z}/${tx}/${ty}/0/0_0.png`), i*256, j*256); } catch(e){}
+  })));
+  const d = x.getImageData(0,0,768,768).data, m = new Float32Array(768*768);
+  for (let k=0; k<m.length; k++) m[k] = d[k*4+3] > 0 ? 1 : 0;
+  return m;
 }
+function down(m, f){ // average-pool 768 -> 768/f
+  const n = 768/f, o = new Float32Array(n*n);
+  for (let y=0; y<768; y++) for (let x=0; x<768; x++) o[((y/f)|0)*n + ((x/f)|0)] += m[y*768+x];
+  for (let k=0; k<o.length; k++) o[k] /= f*f;
+  return {n, o};
+}
+function best(A, B, n, cx, cy, R){ // shift (dx,dy) that best maps A onto B
+  let bx = cx, by = cy, be = Infinity;
+  for (let dy=cy-R; dy<=cy+R; dy++) for (let dx=cx-R; dx<=cx+R; dx++){
+    let e = 0, cnt = 0;
+    for (let y=Math.max(0,-dy); y<Math.min(n,n-dy); y+=1) for (let x=Math.max(0,-dx); x<Math.min(n,n-dx); x+=1){
+      const a = A[y*n+x], b = B[(y+dy)*n+x+dx];
+      if (a || b){ const t = a-b; e += t*t; cnt++; }
+    }
+    if (cnt && e/cnt < be){ be = e/cnt; bx = dx; by = dy; }
+  }
+  return [bx, by];
+}
+async function measureMotion(){
+  const j = await fetch('https://api.rainviewer.com/public/weather-maps.json').then(r => r.json());
+  const P = j.radar.past; if (P.length < 4) return null;
+  const f1 = P[P.length-4], f2 = P[P.length-1], mins = (f2.time - f1.time)/60;
+  const [A, B] = await Promise.all([mosaic(j.host, f1.path), mosaic(j.host, f2.path)]);
+  let rain = 0; for (const v of B) rain += v;
+  if (rain < 400) return null; // too little rain to track
+  const a4 = down(A,4), b4 = down(B,4), [cx, cy] = best(a4.o, b4.o, a4.n, 0, 0, 12);
+  const a2 = down(A,2), b2 = down(B,2), [dx, dy] = best(a2.o, b2.o, a2.n, cx*2, cy*2, 3);
+  const deg = 360/(256*Math.pow(2,Z)) * 2; // degrees of longitude per pooled px
+  const lat = 31.8, dlon = dx*deg/mins, dlat = -dy*deg*Math.cos(lat*Math.PI/180)/mins; // per minute
+  const kmh = Math.hypot(dlon*111.32*Math.cos(lat*Math.PI/180), dlat*111.32)*60;
+  return {dlat, dlon, kmh, src:'radar'};
+}
+async function windMotion(){
+  const c = map.getCenter();
+  const j = await fetch(`https://api.open-meteo.com/v1/forecast?latitude=${c.lat.toFixed(2)}&longitude=${c.lng.toFixed(2)}&hourly=wind_speed_700hPa,wind_direction_700hPa&forecast_hours=1`).then(r=>r.json());
+  const v = j.hourly.wind_speed_700hPa[0], to = (j.hourly.wind_direction_700hPa[0]+180)*Math.PI/180;
+  return {dlat: v*Math.cos(to)/111.32/60, dlon: v*Math.sin(to)/(111.32*Math.cos(c.lat*Math.PI/180))/60, kmh:v, src:'wind'};
+}
+const DIRS = ['צפון','צפון-מזרח','מזרח','דרום-מזרח','דרום','דרום-מערב','מערב','צפון-מערב'];
+function dirName(m){ const a = Math.atan2(m.dlon*Math.cos(31.8*Math.PI/180), m.dlat)*180/Math.PI; return DIRS[Math.round(((a+360)%360)/45)%8]; }
 function buildPred(){
   pred = [];
-  if (!steer || !frames.length) return;
-  const last = frames[frames.length-1], to = (steer.dir+180)*Math.PI/180;
-  const ve = steer.v*Math.sin(to), vn = steer.v*Math.cos(to); // km/h east, north
-  for (let m=10; m<=60; m+=10){
-    const age = (Date.now() - last.d)/60000, h = (age + m)/60; // shift from the image's own time
-    pred.push({pred:true, min:m, url:last.url, dlat: vn*h/111.32, dlon: ve*h/(111.32*Math.cos(steer.lat*Math.PI/180))});
-  }
+  if (!motion || !frames.length) return;
+  const last = frames[frames.length-1];
+  for (let m=5; m<=60; m+=5) // continues from the last real frame, 5 minutes at a time
+    pred.push({pred:true, min:m, d:new Date(+last.d + m*60000), url:last.url, dlat:motion.dlat*m, dlon:motion.dlon*m});
+}
+function aiNote(){
+  if (!motion) return '';
+  return (motion.src==='radar' ? 'הערכת AI לפי תנועת הגשם ב-30 הדק׳ האחרונות: ' : 'הערכת AI לפי רוח בגובה 3 ק"מ: ') + Math.round(motion.kmh) + ' קמ"ש לכיוון ' + dirName(motion);
 }
 $('ai').addEventListener('click', async () => {
   const on = $('ai').getAttribute('aria-pressed') !== 'true';
   if (timer) toggle();
   if (!on){ pred = []; $('ai').setAttribute('aria-pressed','false'); show(frames.length-1); return; }
   $('ai').setAttribute('aria-pressed','true');
-  try { steer = await getSteer(); } catch(e){ $('radarStatus').textContent = 'לא הצלחתי לקבל נתוני רוח'; $('ai').setAttribute('aria-pressed','false'); return; }
+  $('radarStatus').textContent = 'מחשב תנועת עננים…';
+  try { motion = await measureMotion(); } catch(e){ motion = null; }
+  if (!motion){ try { motion = await windMotion(); } catch(e){} }
+  if (!motion){ $('radarStatus').textContent = 'לא הצלחתי להעריך תנועה'; $('ai').setAttribute('aria-pressed','false'); return; }
   buildPred();
   if (!pred.length){ $('radarStatus').textContent = 'אין תמונת מכ"ם לחיזוי'; return; }
-  show(frames.length); toggle();
+  show(Math.max(0, frames.length-4)); toggle();
 });
 function toggle(){
   if (timer){ clearInterval(timer); timer = null; $('play').textContent = '▶'; $('play').setAttribute('aria-label','נגן אנימציה'); return; }
