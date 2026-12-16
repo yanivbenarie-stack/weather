@@ -292,19 +292,44 @@ function best(A, B, n, cx, cy, R){ // shift (dx,dy) that best maps A onto B
   }
   return [bx, by];
 }
-async function measureMotion(){
+let RS = null, RSat = 0;
+async function radarState(){ // latest RainViewer mask + motion in px/min, cached 4 min
+  if (RS && Date.now() - RSat < 240000) return RS;
   const j = await fetch('https://api.rainviewer.com/public/weather-maps.json').then(r => r.json());
   const P = j.radar.past; if (P.length < 4) return null;
   const f1 = P[P.length-4], f2 = P[P.length-1], mins = (f2.time - f1.time)/60;
   const [A, B] = await Promise.all([mosaic(j.host, f1.path), mosaic(j.host, f2.path)]);
   let rain = 0; for (const v of B) rain += v;
-  if (rain < 400) return null; // too little rain to track
-  const a4 = down(A,4), b4 = down(B,4), [cx, cy] = best(a4.o, b4.o, a4.n, 0, 0, 12);
-  const a2 = down(A,2), b2 = down(B,2), [dx, dy] = best(a2.o, b2.o, a2.n, cx*2, cy*2, 3);
-  const deg = 360/(256*Math.pow(2,Z)) * 2; // degrees of longitude per pooled px
-  const lat = 31.8, dlon = dx*deg/mins, dlat = -dy*deg*Math.cos(lat*Math.PI/180)/mins; // per minute
+  let vx = 0, vy = 0;
+  if (rain >= 400){
+    const a4 = down(A,4), b4 = down(B,4), [cx, cy] = best(a4.o, b4.o, a4.n, 0, 0, 12);
+    const a2 = down(A,2), b2 = down(B,2), [dx, dy] = best(a2.o, b2.o, a2.n, cx*2, cy*2, 3);
+    vx = dx*2/mins; vy = dy*2/mins; // full-res px per minute
+  }
+  RS = {B, vx, vy, rain, t:f2.time*1000}; RSat = Date.now();
+  return RS;
+}
+async function measureMotion(){
+  const r = await radarState(); if (!r || r.rain < 400) return null;
+  const deg = 360/(256*Math.pow(2,Z)), lat = 31.8;
+  const dlon = r.vx*deg, dlat = -r.vy*deg*Math.cos(lat*Math.PI/180);
   const kmh = Math.hypot(dlon*111.32*Math.cos(lat*Math.PI/180), dlat*111.32)*60;
   return {dlat, dlon, kmh, src:'radar'};
+}
+// Radar nowcast at one point: coverage (0..1) within ~3 km, now and every 5 min for 90 min
+async function radarPoint(lat, lon){
+  const r = await radarState(); if (!r) return null;
+  const n = 256*Math.pow(2,Z), px0 = (lon+180)/360*n - TX[0]*256;
+  const la = lat*Math.PI/180, py0 = (1 - Math.log(Math.tan(la) + 1/Math.cos(la))/Math.PI)/2*n - TY[0]*256;
+  if (px0 < 0 || py0 < 0 || px0 >= 768 || py0 >= 768) return null;
+  const cov = (x, y) => { let c = 0, t = 0;
+    for (let dy=-3; dy<=3; dy++) for (let dx=-3; dx<=3; dx++){ if (dx*dx+dy*dy > 9) continue;
+      const X = Math.round(x+dx), Y = Math.round(y+dy); t++;
+      if (X>=0 && Y>=0 && X<768 && Y<768) c += r.B[Y*768+X]; }
+    return c/t; };
+  const lag = Math.max(0, (Date.now() - r.t)/60000), out = [];
+  for (let m=0; m<=90; m+=5){ const tm = m + lag; out.push({m, c: cov(px0 - r.vx*tm, py0 - r.vy*tm)}); }
+  return out;
 }
 async function windMotion(){
   const c = map.getCenter();
@@ -471,6 +496,7 @@ async function loadForecast(lat, lon){
 }
 
 // ---------- rain in the next 12 hours: hourly chance (light) + 15-minute amount (solid) ----------
+let RP = null; // radar nowcast at the selected place
 function drawSoon(){
   if (!FC) return;
   const M = FC.minutely_15, H = FC.hourly, now = FC.current.time;
@@ -483,6 +509,7 @@ function drawSoon(){
   const when = m => m < 60 ? `בעוד כ-${m} דקות` : `בעוד כ-${Math.round(m/60)} שעות`;
   let pmax = 0; for (let i=h0; i<h0+12 && i<H.time.length; i++) pmax = Math.max(pmax, prob(i));
   let txt;
+  const RW = RP ? RP.map(x => x.c >= 0.3) : null;
   if (first === 0){
     const stop = wet.indexOf(false);
     txt = stop < 0 ? '<b>יורד גשם עכשיו</b>, וצפוי להימשך' : `<b>יורד גשם עכשיו</b>, צפוי להיפסק בסביבות ${T[stop].slice(11,16)}`;
@@ -493,6 +520,12 @@ function drawSoon(){
     let k = -1;
     for (let i=h0; i<h0+24 && i<H.time.length; i++) if (prob(i) >= 50 || (H.precipitation[i] || 0) >= 0.2){ k = i; break; }
     txt = k >= 0 ? `<b>גשם צפוי מ-${H.time[k].slice(11,16)}</b> (סיכוי ${prob(k)}%)` : sum >= 0.1 ? '<b>טפטוף קל אפשרי</b>' : '<b>לא צפוי גשם</b> ב-12 השעות הקרובות';
+  }
+  if (RW){ // the radar sees what the model may miss in the next 90 minutes
+    const r0 = RW[0], chg = RW.indexOf(!r0);
+    if (r0) txt = '<b>יורד גשם עכשיו</b> (לפי המכ"ם)' + (chg > 0 ? `, צפוי להיחלש בעוד כ-${RP[chg].m} דקות` : ', וצפוי להימשך');
+    else if (chg > 0) txt = `<b>גשם מתקרב: בעוד כ-${RP[chg].m} דקות</b> (לפי תנועת הגשם במכ"ם)`;
+    else if (first >= 0 && mins(first) <= 90) txt = 'המכ"ם לא מראה גשם מתקרב בשעה וחצי הקרובה';
   }
   txt += ` · ${sum.toFixed(1)} מ"מ ב-12 שעות · סיכוי עד ${pmax}%`;
   $('soonSum').innerHTML = txt;
@@ -512,6 +545,13 @@ function drawSoon(){
     g += `<text x="${X(k)}" y="${Hh-4}" text-anchor="${AN(X(k))}" font-size="13" fill="#9aa6d6">${t.slice(11,16)}</text>`;
     if (i >= 0) g += `<text x="${X(k)}" y="38" text-anchor="${AN(X(k))}" font-size="12" fill="#8ab4f8">☂${prob(i)}%</text>`; });
   g += `<text x="6" y="12" text-anchor="start" font-size="12" fill="#9aa6d6">${sum>0 ? 'עמודות מלאות: מ"מ לרבע שעה (עד '+scale.toFixed(1)+') · רקע: סיכוי לגשם' : 'רקע: סיכוי לגשם לפי שעה'}</text>`;
+  if (RP){ // hatched radar strip for the next 90 minutes, just above the axis
+    const tNow = new Date(now), x0 = X(0) - cw/2, perMin = cw/15;
+    g += `<defs><pattern id="hatch" width="6" height="6" patternUnits="userSpaceOnUse" patternTransform="rotate(45)"><rect width="3" height="6" fill="#f7e463"/></pattern></defs>`;
+    RP.forEach((x,i) => { if (x.c < 0.3) return; const xa = x0 + (x.m - (new Date(T[0]) - tNow)/60000) * perMin; if (xa + 5*perMin < x0) return;
+      g += `<rect x="${xa}" y="${bot-8}" width="${5*perMin}" height="6" fill="url(#hatch)"/>`; });
+    g += `<text x="${x0}" y="${bot-12}" text-anchor="start" font-size="11" fill="#f7e463">${RW.some(Boolean) ? 'מכ"ם' : ''}</text>`;
+  }
   s.innerHTML = g;
 }
 
@@ -588,10 +628,19 @@ async function refresh(move){
   if (me) map.removeLayer(me);
   me = L.circleMarker([L0.lat, L0.lon],{radius:8,color:'#0b1433',weight:3,fillColor:'#f7e463',fillOpacity:1,pane:'labels'}).addTo(map);
   if (move) map.setView([L0.lat, L0.lon], 8);
+  CUR = L0;
   try { await loadForecast(L0.lat, L0.lon); }
   catch(e){ $('soonSum').textContent = 'שגיאה בטעינת התחזית'; }
   $('upd').textContent = 'עודכן ב-' + hhmm(new Date());
+  updateRadarPoint();
 }
+let CUR = null;
+async function updateRadarPoint(){
+  if (!CUR) return;
+  try { RP = await radarPoint(CUR.lat, CUR.lon); } catch(e){ RP = null; }
+  drawSoon();
+}
+setInterval(() => { RS = null; updateRadarPoint(); }, 5*60000);
 drawPins();
 refresh(true);
 loadRadar();
